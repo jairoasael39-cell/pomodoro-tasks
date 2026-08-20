@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pomodoro + Tareas</title>
+<style>
+  :root {
+    --bg: #1b1b1f;
+    --panel: #242429;
+    --panel-2: #2c2c33;
+    --text: #f2f2f5;
+    --muted: #9a9aa5;
+    --accent: #ff6b57;
+    --accent-2: #57d9a3;
+    --border: #35353d;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(circle at 20% 0%, #2a2530 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px;
+  }
+  .app {
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  header {
+    text-align: center;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 1.6rem;
+    letter-spacing: 0.5px;
+  }
+  header p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+  }
+  .timer-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+  .mode-tabs {
+    display: flex;
+    gap: 8px;
+    background: var(--panel-2);
+    padding: 4px;
+    border-radius: 999px;
+  }
+  .mode-tab {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    padding: 8px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: all 0.2s ease;
+  }
+  .mode-tab.active {
+    background: var(--accent);
+    color: #1b1b1f;
+  }
+  .ring-wrap {
+    position: relative;
+    width: 220px;
+    height: 220px;
+  }
+  .ring-wrap svg { transform: rotate(-90deg); width: 100%; height: 100%; }
+  .ring-bg { fill: none; stroke: var(--panel-2); stroke-width: 10; }
+  .ring-fg {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 10;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.3s linear, stroke 0.3s ease;
+  }
+  .ring-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .time {
+    font-size: 2.6rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .status {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-top: 4px;
+  }
+  .controls {
+    display: flex;
+    gap: 12px;
+  }
+  .btn {
+    border: none;
+    border-radius: 999px;
+    padding: 12px 28px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn-primary { background: var(--accent); color: #1b1b1f; }
+  .btn-secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  .btn-icon {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    cursor: pointer;
+    font-size: 0.9rem;
+  }
+  .stats-row {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+  .stat { text-align: center; flex: 1; }
+  .stat .num { font-size: 1.3rem; font-weight: 700; color: var(--accent-2); }
+  .stat .label { font-size: 0.75rem; color: var(--muted); }
+
+  .tasks-card h2 {
+    margin: 0 0 12px;
+    font-size: 1.05rem;
+  }
+  .task-input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .task-input-row input {
+    flex: 1;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-size: 0.95rem;
+  }
+  .task-input-row input:focus { outline: 2px solid var(--accent); }
+  .task-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 280px;
+    overflow-y: auto;
+  }
+  .task-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .task-item.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent) inset;
+  }
+  .task-item.done .task-text {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+  .task-check {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    border: 2px solid var(--muted);
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+  }
+  .task-item.done .task-check {
+    background: var(--accent-2);
+    border-color: var(--accent-2);
+  }
+  .task-text {
+    flex: 1;
+    font-size: 0.92rem;
+    cursor: pointer;
+  }
+  .task-pomos {
+    font-size: 0.75rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .task-del {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 1rem;
+    padding: 2px 6px;
+  }
+  .task-del:hover { color: var(--accent); }
+  .empty-hint {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.85rem;
+    padding: 20px 0;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>🍅 Pomodoro + Tareas</h1>
+    <p>Elige una tarea activa, enfócate, y suma tomates.</p>
+  </header>
+
+  <div class="card timer-card">
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mode="focus" data-mins="25">Foco 25</button>
+      <button class="mode-tab" data-mode="short" data-mins="5">Descanso 5</button>
+      <button class="mode-tab" data-mode="long" data-mins="15">Descanso 15</button>
+    </div>
+
+    <div class="ring-wrap">
+      <svg viewBox="0 0 220 220">
+        <circle class="ring-bg" cx="110" cy="110" r="100"></circle>
+        <circle id="ringFg" class="ring-fg" cx="110" cy="110" r="100"></circle>
+      </svg>
+      <div class="ring-center">
+        <div class="time" id="timeDisplay">25:00</div>
+        <div class="status" id="statusText">Listo para enfocarte</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-primary" id="startBtn">Iniciar</button>
+      <button class="btn btn-secondary" id="resetBtn">Reiniciar</button>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat">
+        <div class="num" id="todayCount">0</div>
+        <div class="label">tomates hoy</div>
+      </div>
+      <div class="stat">
+        <div class="num" id="totalCount">0</div>
+        <div class="label">tomates totales</div>
+      </div>
+      <div class="stat">
+        <div class="num" id="taskCount">0</div>
+        <div class="label">tareas pendientes</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card tasks-card">
+    <h2>📋 Tareas</h2>
+    <div class="task-input-row">
+      <input type="text" id="taskInput" placeholder="Escribe una tarea y presiona Enter..." maxlength="100">
+      <button class="btn-icon" id="addTaskBtn">Añadir</button>
+    </div>
+    <ul class="task-list" id="taskList"></ul>
+    <div class="empty-hint" id="emptyHint">Sin tareas todavía. ¡Añade la primera!</div>
+  </div>
+</div>
+
+<audio id="dingSound" preload="auto"></audio>
+
+<script>
+(function () {
+  const STORAGE_KEY = 'pomodoro-tasks-state-v1';
+  const RADIUS = 100;
+  const CIRC = 2 * Math.PI * RADIUS;
+
+  const modes = {
+    focus: { mins: 25, color: '#ff6b57', label: 'Foco' },
+    short: { mins: 5, color: '#57d9a3', label: 'Descanso corto' },
+    long:  { mins: 15, color: '#5b9dff', label: 'Descanso largo' },
+  };
+
+  let state = loadState();
+
+  let currentMode = 'focus';
+  let totalSeconds = modes.focus.mins * 60;
+  let remaining = totalSeconds;
+  let timerId = null;
+  let running = false;
+
+  const ringFg = document.getElementById('ringFg');
+  const timeDisplay = document.getElementById('timeDisplay');
+  const statusText = document.getElementById('statusText');
+  const startBtn = document.getElementById('startBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const todayCountEl = document.getElementById('todayCount');
+  const totalCountEl = document.getElementById('totalCount');
+  const taskCountEl = document.getElementById('taskCount');
+  const taskInput = document.getElementById('taskInput');
+  const addTaskBtn = document.getElementById('addTaskBtn');
+  const taskList = document.getElementById('taskList');
+  const emptyHint = document.getElementById('emptyHint');
+  const modeTabs = document.querySelectorAll('.mode-tab');
+
+  ringFg.style.strokeDasharray = CIRC;
+  ringFg.style.stroke = modes.focus.color;
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return { tasks: [], activeTaskId: null, pomosByDay: {}, totalPomos: 0 };
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function todayKey() {
+    const d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+
+  function pad(n) { return n.toString().padStart(2, '0'); }
+
+  function updateDisplay() {
+    const m = Math.floor(remaining / 60);
+    const s = remaining % 60;
+    timeDisplay.textContent = pad(m) + ':' + pad(s);
+    const progress = 1 - remaining / totalSeconds;
+    ringFg.style.strokeDashoffset = CIRC * (1 - progress);
+    document.title = pad(m) + ':' + pad(s) + ' — Pomodoro';
+  }
+
+  function setMode(mode) {
+    currentMode = mode;
+    totalSeconds = modes[mode].mins * 60;
+    remaining = totalSeconds;
+    ringFg.style.stroke = modes[mode].color;
+    modeTabs.forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
+    statusText.textContent = mode === 'focus' ? 'Listo para enfocarte' : 'Hora de descansar';
+    stopTimer(false);
+    updateDisplay();
+  }
+
+  function tick() {
+    remaining--;
+    updateDisplay();
+    if (remaining <= 0) {
+      finishSession();
+    }
+  }
+
+  function startTimer() {
+    if (running) return;
+    running = true;
+    startBtn.textContent = 'Pausar';
+    statusText.textContent = currentMode === 'focus' ? 'Enfocado...' : 'Descansando...';
+    timerId = setInterval(tick, 1000);
+  }
+
+  function pauseTimer() {
+    running = false;
+    startBtn.textContent = 'Continuar';
+    statusText.textContent = 'En pausa';
+    clearInterval(timerId);
+  }
+
+  function stopTimer(resetTime = true) {
+    running = false;
+    clearInterval(timerId);
+    startBtn.textContent = 'Iniciar';
+    if (resetTime) {
+      remaining = totalSeconds;
+      updateDisplay();
+    }
+  }
+
+  function playDing() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.6);
+      osc.frequency.setValueAtTime(1100, ctx.currentTime + 0.15);
+    } catch (e) {}
+  }
+
+  function finishSession() {
+    stopTimer(true);
+    playDing();
+    if (currentMode === 'focus') {
+      const key = todayKey();
+      state.pomosByDay[key] = (state.pomosByDay[key] || 0) + 1;
+      state.totalPomos = (state.totalPomos || 0) + 1;
+      if (state.activeTaskId) {
+        const task = state.tasks.find(t => t.id === state.activeTaskId);
+        if (task) task.pomos = (task.pomos || 0) + 1;
+      }
+      saveState();
+      renderStats();
+      renderTasks();
+      statusText.textContent = '¡Tomate completado! 🎉';
+    } else {
+      statusText.textContent = 'Descanso terminado';
+    }
+  }
+
+  startBtn.addEventListener('click', () => {
+    if (running) pauseTimer();
+    else startTimer();
+  });
+
+  resetBtn.addEventListener('click', () => stopTimer(true));
+
+  modeTabs.forEach(tab => {
+    tab.addEventListener('click', () => setMode(tab.dataset.mode));
+  });
+
+  function renderStats() {
+    const key = todayKey();
+    todayCountEl.textContent = state.pomosByDay[key] || 0;
+    totalCountEl.textContent = state.totalPomos || 0;
+    taskCountEl.textContent = state.tasks.filter(t => !t.done).length;
+  }
+
+  function addTask(text) {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const task = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text: trimmed, done: false, pomos: 0 };
+    state.tasks.push(task);
+    if (!state.activeTaskId) state.activeTaskId = task.id;
+    saveState();
+    renderTasks();
+    renderStats();
+  }
+
+  function renderTasks() {
+    taskList.innerHTML = '';
+    emptyHint.style.display = state.tasks.length === 0 ? 'block' : 'none';
+    state.tasks.forEach(task => {
+      const li = document.createElement('li');
+      li.className = 'task-item' + (task.done ? ' done' : '') + (task.id === state.activeTaskId ? ' active' : '');
+
+      const check = document.createElement('button');
+      check.className = 'task-check';
+      check.title = 'Marcar como completada';
+      check.textContent = task.done ? '✓' : '';
+      check.addEventListener('click', () => {
+        task.done = !task.done;
+        if (task.done && state.activeTaskId === task.id) state.activeTaskId = null;
+        saveState();
+        renderTasks();
+        renderStats();
+      });
+
+      const text = document.createElement('span');
+      text.className = 'task-text';
+      text.textContent = task.text;
+      text.title = 'Click para marcar como tarea activa';
+      text.addEventListener('click', () => {
+        if (task.done) return;
+        state.activeTaskId = task.id;
+        saveState();
+        renderTasks();
+      });
+
+      const pomos = document.createElement('span');
+      pomos.className = 'task-pomos';
+      pomos.textContent = task.pomos ? '🍅 x' + task.pomos : '';
+
+      const del = document.createElement('button');
+      del.className = 'task-del';
+      del.textContent = '✕';
+      del.title = 'Eliminar tarea';
+      del.addEventListener('click', () => {
+        state.tasks = state.tasks.filter(t => t.id !== task.id);
+        if (state.activeTaskId === task.id) state.activeTaskId = null;
+        saveState();
+        renderTasks();
+        renderStats();
+      });
+
+      li.appendChild(check);
+      li.appendChild(text);
+      li.appendChild(pomos);
+      li.appendChild(del);
+      taskList.appendChild(li);
+    });
+  }
+
+  addTaskBtn.addEventListener('click', () => {
+    addTask(taskInput.value);
+    taskInput.value = '';
+    taskInput.focus();
+  });
+
+  taskInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      addTask(taskInput.value);
+      taskInput.value = '';
+    }
+  });
+
+  updateDisplay();
+  renderTasks();
+  renderStats();
+})();
+</script>
+</body>
+</html>
